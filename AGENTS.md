@@ -14,4 +14,5 @@
 - The main loop is `requestAnimationFrame`-based with `dt` in seconds clamped to `0.05`. World positions wrap toroidally through `wrap()`.
 - Game flow is controlled by `state`: `playing` -> `dead` -> `playing`, or `gameover`. `initGame()` resets a run; `nextLevel()` calls `ship.reset()` and spawns `3 + level` large asteroids.
 - Asteroid sizes 3/2/1 are indexed through `RADII`, `SPEEDS`, and `POINTS`; `Asteroid.split()` creates the next smaller pair.
-- README mentions power-ups and an "estrella fugaz" asteroid, but neither exists in the current `game.js`; treat that feature list as aspirational unless implemented.
+- README mentions a "estrella fugaz" asteroid, but it does not exist in the current `game.js`; treat that feature as aspirational unless implemented.
+- A speed power-up exists in `game.js`: it spawns occasionally and stays on the field until collected; once collected it lasts 5 seconds, doubles ship thrust while active, resets duration on re-pickup, and is rendered in the HUD with a countdown bar. Keep this behavior/doc aligned when changing it.
