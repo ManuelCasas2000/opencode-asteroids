@@ -187,6 +187,13 @@ class ShootingStar {
   }
 }
 
+// ── Escudo ────────────────────────────────────────────────────────────────────
+const SHIELD_MAX          = 100;
+const SHIELD_DRAIN        = 32;   // energía por segundo mientras está activo
+const SHIELD_REGEN        = 18;   // energía por segundo al recargar
+const SHIELD_REGEN_DELAY  = 0.8;  // pausa antes de empezar a recargar
+const SHIELD_MIN_ACTIVATE = 25;   // mínimo para reactivar tras agotarse
+
 // ── Ship ──────────────────────────────────────────────────────────────────────
 class Ship {
   constructor() { this.reset(); }
@@ -203,6 +210,12 @@ class Ship {
     this.shootCooldown = 0;
     this.dead          = false;
     this.speedBoost    = 0;
+
+    this.shieldEnergy     = SHIELD_MAX;
+    this.shieldActive     = false;
+    this.shieldRegenDelay = 0;
+    this.shieldLocked     = false;
+    this.shieldFlash      = 0;
   }
 
   update(dt) {
@@ -210,6 +223,26 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedBoost    > 0) this.speedBoost    -= dt;
+    if (this.shieldFlash   > 0) this.shieldFlash   -= dt;
+
+    // Escudo manual: E lo activa y desactiva; mientras está activo consume energía.
+    if (pressed('KeyE')) this.toggleShield();
+
+    if (this.shieldActive) {
+      this.shieldEnergy = Math.max(0, this.shieldEnergy - SHIELD_DRAIN * dt);
+      this.shieldRegenDelay = SHIELD_REGEN_DELAY;
+      if (this.shieldEnergy <= 0) {
+        this.shieldActive = false;
+        this.shieldLocked = true;
+      }
+    } else {
+      if (this.shieldRegenDelay > 0) {
+        this.shieldRegenDelay -= dt;
+      } else {
+        this.shieldEnergy = Math.min(SHIELD_MAX, this.shieldEnergy + SHIELD_REGEN * dt);
+      }
+      if (this.shieldEnergy >= SHIELD_MIN_ACTIVATE) this.shieldLocked = false;
+    }
 
     const ROT   = 3.5;   // rad/s
     const THRUST = 260;  // px/s²
@@ -240,8 +273,59 @@ class Ship {
     return [new Bullet(ox, oy, this.angle)];
   }
 
+  toggleShield() {
+    if (this.shieldActive) {
+      this.shieldActive = false;
+    } else if (!this.shieldLocked && this.shieldEnergy > 0) {
+      this.shieldActive = true;
+    }
+  }
+
+  drawShield() {
+    const ratio  = Math.max(0, Math.min(1, this.shieldEnergy / SHIELD_MAX));
+    const pulse  = 1 + Math.sin(Date.now() * 0.008) * (this.shieldActive ? 0.06 : 0.02);
+    const radius = (this.radius + 13) * pulse;
+    const color  = this.shieldLocked ? '255, 100, 100' : '125, 249, 255';
+    const ringAlpha = this.shieldLocked ? 0.3 : this.shieldActive ? 0.22 : 0.14;
+    const arcAlpha  = this.shieldActive ? 0.85 : this.shieldLocked ? 0.5 : 0.32;
+    const start = -Math.PI / 2;
+    const end   = start + Math.PI * 2 * ratio;
+
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    if (this.shieldActive) {
+      ctx.fillStyle = `rgba(${color}, 0.07)`;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Aro tenue de fondo: siempre visible alrededor de la nave.
+    ctx.strokeStyle = `rgba(${color}, ${ringAlpha})`;
+    ctx.lineWidth = this.shieldActive ? 4 : this.shieldLocked ? 2.5 : 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Arco de energía: crece al recargar y se ilumina al estar activo.
+    if (ratio > 0) {
+      ctx.strokeStyle = this.shieldFlash > 0
+        ? 'rgba(255, 255, 255, 0.95)'
+        : `rgba(${color}, ${arcAlpha})`;
+      ctx.lineWidth = this.shieldFlash > 0 ? 3.5 : this.shieldActive ? 2.4 : 1.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, start, end);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
   draw() {
     if (this.dead) return;
+    this.drawShield();
     // Parpadeo durante invencibilidad de reaparición
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
 
@@ -453,8 +537,19 @@ function explode(x, y, count = 8) {
   for (let i = 0; i < count; i++) particles.push(new Particle(x, y));
 }
 
+// Resuelve un impacto contra la nave. Devuelve true si el escudo lo bloqueó.
+function resolveShipImpact() {
+  if (ship.shieldActive) {
+    ship.shieldFlash = 0.25;
+    return true;
+  }
+  killShip();
+  return false;
+}
+
 function killShip() {
   explode(ship.x, ship.y, 14);
+  ship.shieldActive = false;
   ship.dead = true;
   lives--;
   if (lives <= 0) {
@@ -559,19 +654,32 @@ function update(dt) {
 
   // Nave vs asteroide / estrella fugaz
   if (ship.invincible <= 0) {
+    const blockedAsteroids = [];
     for (const a of asteroids) {
-      if (dist(ship, a) < ship.radius + a.radius * 0.82) {
-        killShip();
-        break;
-      }
-    }
-    if (state === 'playing') {
-      for (const s of shootingStars) {
-        if (dist(ship, s) < ship.radius + s.radius * 0.82) {
-          killShip();
+      if (!a.dead && dist(ship, a) < ship.radius + a.radius * 0.82) {
+        if (resolveShipImpact()) {
+          a.dead = true;
+          explode(a.x, a.y, a.size * 5);
+          blockedAsteroids.push(...a.split());
+        } else {
           break;
         }
       }
+    }
+    asteroids = asteroids.filter(a => !a.dead).concat(blockedAsteroids);
+
+    if (state === 'playing' && !ship.dead) {
+      for (const s of shootingStars) {
+        if (!s.dead && dist(ship, s) < ship.radius + s.radius * 0.82) {
+          if (resolveShipImpact()) {
+            s.dead = true;
+            explode(s.x, s.y, 10);
+          } else {
+            break;
+          }
+        }
+      }
+      shootingStars = shootingStars.filter(s => !s.dead);
     }
   }
 
@@ -629,6 +737,43 @@ function drawHUD() {
     ctx.lineWidth = 1;
     ctx.strokeRect(x, barY, barW, barH);
     ctx.fillStyle = 'rgba(125, 249, 255, 0.35)';
+    ctx.fillRect(x + 1, barY + 1, (barW - 2) * ratio, barH - 2);
+    ctx.restore();
+  }
+
+  if (ship && !ship.dead) {
+    const ratio = Math.max(0, Math.min(1, ship.shieldEnergy / SHIELD_MAX));
+    const status = ship.shieldActive
+      ? 'ACTIVO'
+      : ship.shieldLocked
+        ? 'BLOQUEADO'
+        : ship.shieldEnergy < SHIELD_MAX
+          ? 'RECARGANDO'
+          : 'LISTO';
+    const color = ship.shieldLocked
+      ? '#ff7b7b'
+      : ship.shieldActive
+        ? '#7df9ff'
+        : 'rgba(125, 249, 255, 0.8)';
+
+    const x = 14;
+    const labelY = H - 34;
+    const barY = H - 26;
+    const barW = 170;
+    const barH = 8;
+
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.font = '13px monospace';
+    ctx.fillStyle = color;
+    ctx.fillText(`ESCUDO [E] ${status}`, x, labelY);
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, barY, barW, barH);
+
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = color;
     ctx.fillRect(x + 1, barY + 1, (barW - 2) * ratio, barH - 2);
     ctx.restore();
   }
