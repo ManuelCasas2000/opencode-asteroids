@@ -29,6 +29,7 @@ Luego visita `http://localhost:3000`.
 | `←` `→`   | Rotar nave |
 | `↑`       | Propulsar  |
 | `Espacio` | Disparar   |
+| `C`       | Cambiar skin |
 
 ## Puntuación
 
@@ -44,5 +45,6 @@ Luego visita `http://localhost:3000`.
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
+- **Skins de nave**: 4 apariencias vectoriales (Clásica, Delta, Aguja y Nova) que se pueden alternar con `C`. La selección se guarda en `localStorage` y también se refleja en los iconos de vidas.
 - Power-up **Velocidad**: aparece ocasionalmente y permanece en la arena hasta que lo recoges; al recogerlo duplica la velocidad de desplazamiento de la nave durante 5 segundos. Si recoges otro mientras está activo, la duración se reinicia. El HUD muestra el tiempo restante y una barra de progreso.
 - **Estrella fugaz**: asteroide especial en forma de estrella, más rápido, con estela y tiempo limitado. Desaparece si no se destruye a tiempo y otorga 150 puntos al derribarlo.
