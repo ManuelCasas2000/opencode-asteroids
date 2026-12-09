@@ -29,6 +29,10 @@ const dist  = (a, b)   => Math.hypot(a.x - b.x, a.y - b.y);
 const rand  = (min, max) => min + Math.random() * (max - min);
 const randInt = (min, max) => Math.floor(rand(min, max + 1));
 
+// ── Habilidades ───────────────────────────────────────────────────────────────
+const TRIPLE_SHOT_DURATION = 5;
+const TRIPLE_SHOT_SPREAD = (4 * Math.PI) / 180; // 4° entre trayectorias
+
 // ── Bullet ────────────────────────────────────────────────────────────────────
 class Bullet {
   constructor(x, y, angle) {
@@ -203,6 +207,7 @@ class Ship {
     this.shootCooldown = 0;
     this.dead          = false;
     this.speedBoost    = 0;
+    this.tripleShot    = 0;
   }
 
   update(dt) {
@@ -210,6 +215,7 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
     if (this.speedBoost    > 0) this.speedBoost    -= dt;
+    if (this.tripleShot    > 0) this.tripleShot    -= dt;
 
     const ROT   = 3.5;   // rad/s
     const THRUST = 260;  // px/s²
@@ -237,6 +243,15 @@ class Ship {
     const NOSE = 21;
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
+
+    if (this.tripleShot > 0) {
+      return [
+        new Bullet(ox, oy, this.angle - TRIPLE_SHOT_SPREAD),
+        new Bullet(ox, oy, this.angle),
+        new Bullet(ox, oy, this.angle + TRIPLE_SHOT_SPREAD),
+      ];
+    }
+
     return [new Bullet(ox, oy, this.angle)];
   }
 
@@ -487,6 +502,11 @@ function update(dt) {
     return;
   }
 
+  // Triple shot (T): activar/desactivar
+  if (pressed('KeyT')) {
+    ship.tripleShot = ship.tripleShot > 0 ? 0 : TRIPLE_SHOT_DURATION;
+  }
+
   // Disparar
   if (pressed('Space')) {
     bullets.push(...ship.tryShoot());
@@ -597,6 +617,29 @@ function drawLifeIcon(x, y) {
   ctx.restore();
 }
 
+function drawTimerBar(x, y, label, time, duration, color) {
+  const t = Math.max(0, time);
+  const ratio = Math.min(1, t / duration);
+  const barW = 170;
+  const barH = 8;
+  const barY = y + 8;
+
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = color;
+  ctx.font = '13px monospace';
+  ctx.fillText(`${label} ${t.toFixed(1)}s`, x, y);
+
+  ctx.strokeStyle = color;
+  ctx.globalAlpha = 0.8;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, barY, barW, barH);
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 1, barY + 1, (barW - 2) * ratio, barH - 2);
+  ctx.restore();
+}
+
 function drawHUD() {
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -610,27 +653,13 @@ function drawHUD() {
   for (let i = 0; i < lives; i++)
     drawLifeIcon(W - 16 - i * 22, 18);
 
+  let timerY = 38;
   if (ship && ship.speedBoost > 0) {
-    const t = Math.max(0, ship.speedBoost);
-    const ratio = Math.min(1, t / SPEED_BOOST_DURATION);
-    const barW = 170;
-    const barH = 8;
-    const x = 14;
-    const y = 38;
-
-    ctx.save();
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#7df9ff';
-    ctx.font = '13px monospace';
-    ctx.fillText(`VELOCIDAD ${t.toFixed(1)}s`, x, y);
-
-    const barY = y + 8;
-    ctx.strokeStyle = 'rgba(125, 249, 255, 0.8)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x, barY, barW, barH);
-    ctx.fillStyle = 'rgba(125, 249, 255, 0.35)';
-    ctx.fillRect(x + 1, barY + 1, (barW - 2) * ratio, barH - 2);
-    ctx.restore();
+    drawTimerBar(14, timerY, 'VELOCIDAD', ship.speedBoost, SPEED_BOOST_DURATION, '#7df9ff');
+    timerY += 32;
+  }
+  if (ship && ship.tripleShot > 0) {
+    drawTimerBar(14, timerY, 'TRIPLE', ship.tripleShot, TRIPLE_SHOT_DURATION, '#ffcf4d');
   }
 }
 
