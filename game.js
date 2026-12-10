@@ -111,6 +111,24 @@ const SKINS = [
       ctx.stroke();
     },
   },
+  {
+    id: 'azul',
+    nombre: 'Azul XL',
+    color: '#4da3ff',
+    flame: 'rgba(255, 170, 70, 0.95)',
+    trail: 'rgba(77, 163, 255, 0.55)',
+    scale: 2,
+    scoreMult: 2,
+    drawHull() {
+      ctx.beginPath();
+      ctx.moveTo(20, 0);
+      ctx.lineTo(-12, -9);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(-12, 9);
+      ctx.closePath();
+      ctx.stroke();
+    },
+  },
 ];
 
 let currentSkinIndex = 0;
@@ -138,9 +156,25 @@ function currentSkin() {
   return SKINS[currentSkinIndex];
 }
 
+function currentSkinScale() {
+  return currentSkin().scale || 1;
+}
+
+function scoreMultiplier() {
+  return currentSkin().scoreMult || 1;
+}
+
+function applyShipSkin(ship) {
+  if (!ship) return;
+  const s = currentSkinScale();
+  ship.radius = 12 * s;
+  ship.nose = 21 * s;
+}
+
 function cycleSkin() {
   currentSkinIndex = (currentSkinIndex + 1) % SKINS.length;
   saveSkin();
+  if (typeof ship !== 'undefined' && ship) applyShipSkin(ship);
   skinMessageTimer = 2;
 }
 
@@ -327,6 +361,7 @@ class Ship {
     this.vx     = 0;
     this.vy     = 0;
     this.radius = 12;
+    this.nose   = 21;
     this.thrusting     = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
@@ -339,6 +374,7 @@ class Ship {
     this.shieldRegenDelay = 0;
     this.shieldLocked     = false;
     this.shieldFlash      = 0;
+    applyShipSkin(this);
   }
 
   update(dt) {
@@ -391,7 +427,7 @@ class Ship {
   tryShoot() {
     if (this.shootCooldown > 0 || this.dead) return [];
     this.shootCooldown = 0.2;
-    const NOSE = 21;
+    const NOSE = this.nose || 21;
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
 
@@ -417,7 +453,7 @@ class Ship {
   drawShield() {
     const ratio  = Math.max(0, Math.min(1, this.shieldEnergy / SHIELD_MAX));
     const pulse  = 1 + Math.sin(Date.now() * 0.008) * (this.shieldActive ? 0.06 : 0.02);
-    const radius = (this.radius + 13) * pulse;
+    const radius = (this.radius + 13 * currentSkinScale()) * pulse;
     const color  = this.shieldLocked ? '255, 100, 100' : '125, 249, 255';
     const ringAlpha = this.shieldLocked ? 0.3 : this.shieldActive ? 0.22 : 0.14;
     const arcAlpha  = this.shieldActive ? 0.85 : this.shieldLocked ? 0.5 : 0.32;
@@ -463,12 +499,14 @@ class Ship {
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
 
     const skin = currentSkin();
+    const s = currentSkinScale();
 
     // Estela sencilla mientras la velocidad está activa
     if (this.speedBoost > 0 && (this.thrusting || Math.hypot(this.vx, this.vy) > 40)) {
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.rotate(this.angle);
+      ctx.scale(s, s);
       ctx.strokeStyle = skin.trail;
       ctx.lineWidth = 1.2;
       for (let i = 0; i < 2; i++) {
@@ -486,6 +524,7 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
+    ctx.scale(s, s);
     ctx.strokeStyle = skin.color;
     ctx.lineWidth   = 1.5;
     ctx.lineJoin    = 'round';
@@ -758,7 +797,7 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += POINTS[a.size];
+        score += POINTS[a.size] * scoreMultiplier();
         explode(a.x, a.y, a.size * 5);
         newAsteroids.push(...a.split());
       }
@@ -773,7 +812,7 @@ function update(dt) {
       if (!s.dead && !b.dead && dist(b, s) < s.radius) {
         b.dead = true;
         s.dead = true;
-        score += s.points;
+        score += s.points * scoreMultiplier();
         explode(s.x, s.y, 10);
       }
     }
@@ -876,7 +915,8 @@ function drawHUD() {
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
   ctx.font = '12px monospace';
-  ctx.fillText(`SKIN [C]: ${skin.nombre}`, 14, H - 14);
+  const mult = scoreMultiplier();
+  ctx.fillText(`SKIN [C]: ${skin.nombre}${mult > 1 ? `  x${mult} PUNTOS` : ''}`, 14, H - 14);
 
   if (skinMessageTimer > 0) {
     const alpha = Math.min(1, skinMessageTimer / 0.4);

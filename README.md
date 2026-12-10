@@ -47,7 +47,7 @@ Luego visita `http://localhost:3000`.
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
-- **Skins de nave**: 4 apariencias vectoriales (Clásica, Delta, Aguja y Nova) que se pueden alternar con `C`. La selección se guarda en `localStorage` y también se refleja en los iconos de vidas.
+- **Skins de nave**: 5 apariencias vectoriales (Clásica, Delta, Aguja, Nova y Azul XL) que se pueden alternar con `C`. La selección se guarda en `localStorage` y también se refleja en los iconos de vidas. La skin Azul XL es el doble de grande y otorga el doble de puntos.
 - Power-up **Velocidad**: aparece ocasionalmente y permanece en la arena hasta que lo recoges; al recogerlo duplica la velocidad de desplazamiento de la nave durante 5 segundos. Si recoges otro mientras está activo, la duración se reinicia. El HUD muestra el tiempo restante y una barra de progreso.
 - **Triple shot**: pulsa `T` para disparar tres balas por pulsación durante 5 segundos, con 4° de separación entre trayectorias. Vuelve a pulsar `T` para desactivarlo antes de que termine; el HUD muestra el tiempo restante.
 - **Escudo recargable**: se activa y desactiva pulsando `E`, y consume energía mientras está activo. Protege a la nave de asteroides y estrellas fugaces: el impacto destruye la amenaza sin otorgar puntos y los asteroides se fragmentan. Al desactivarlo se recarga tras una breve pausa; si se agota, queda bloqueado hasta recuperar un mínimo de energía. Un aro alrededor de la nave muestra la energía disponible y el estado (cian activo, tenue inactivo, rojo bloqueado), y el HUD indica el estado y la energía restante.
